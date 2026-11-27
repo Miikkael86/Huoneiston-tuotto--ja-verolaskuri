@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vuokrakirja</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: kirjanpitokirja — kapea yläpalkki, välilehdet, yhteenveto ennen erittelyä; mänty-vihreä korostus, viileät harmaat */
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --sunk:#e8ecea; --line:#d3dad7;
+  --fg:#17201d; --muted:#5d6b66; --accent:#1e5a48; --accent-ink:#ffffff; --accent-soft:#dcebe5;
+  --good:#2f7a4f; --warn:#a46a10; --bad:#b03a2e; --bad-soft:#f7e3e0; --warn-soft:#f6ecd8;
+  --bar-in:#2f7a64; --bar-out:#c2a46a; --net:#17201d;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Public Sans", "Segoe UI", system-ui, sans-serif;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111715; --surface:#18201d; --sunk:#202a26; --line:#2e3a35;
+  --fg:#e5ece9; --muted:#97a8a1; --accent:#7cc2a8; --accent-ink:#0d1a15; --accent-soft:#1f3a31;
+  --good:#6cc191; --warn:#e0a94a; --bad:#ec7a6c; --bad-soft:#3a201d; --warn-soft:#352a17;
+  --bar-in:#5fb497; --bar-out:#c9ae73; --net:#e5ece9; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111715; --surface:#18201d; --sunk:#202a26; --line:#2e3a35;
+  --fg:#e5ece9; --muted:#97a8a1; --accent:#7cc2a8; --accent-ink:#0d1a15; --accent-soft:#1f3a31;
+  --good:#6cc191; --warn:#e0a94a; --bad:#ec7a6c; --bad-soft:#3a201d; --warn-soft:#352a17;
+  --bar-in:#5fb497; --bar-out:#c9ae73; --net:#e5ece9; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.75rem;font-weight:700}
+h2{font-size:1.2rem;font-weight:700}
+h3{font-size:1rem;font-weight:600;font-family:var(--f-body)}
+.num,td.n,th.n{font-variant-numeric:tabular-nums}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+header.top p{margin:2px 0 0;color:var(--muted)}
+.yearsel{display:flex;align-items:center;gap:8px}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+select,input,button,textarea{font:inherit;color:inherit}
+input,select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);padding:7px 12px;font-weight:600}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 8px}
+button.ghost:hover{color:var(--fg);background:var(--sunk)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+nav.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--accent)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kpi{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi .v{font-family:var(--f-display);font-size:1.55rem;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--muted);font-size:.85rem}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.tablewrap{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.total td{font-weight:700;border-bottom:none;border-top:2px solid var(--fg)}
+tbody tr.click{cursor:pointer} tbody tr.click:hover{background:var(--sunk)}
+.pill{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.ex{background:var(--warn-soft);color:var(--warn)}
+.muted{color:var(--muted)} .small{font-size:.85rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.between{justify-content:space-between}
+form.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;align-items:end}
+form.f label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500;min-width:0}
+form.f .wide{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.banner{border:1px solid var(--warn);background:var(--warn-soft);color:var(--fg);border-radius:var(--r);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 6px 6px 0;font-size:.9rem}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
+.field7h{display:grid;grid-template-columns:52px 1fr auto;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.field7h .code{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.field7h .amt{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.field7h .det{grid-column:2/-1;color:var(--muted);font-size:.83rem}
+.flowcat td:first-child{font-weight:600}
+.caret{display:inline-block;width:1em;color:var(--accent)}
+tr.sub td{color:var(--muted);font-size:.88rem}
+tr.sub td:first-child{padding-left:2.2em}
+tr.detail>td{background:var(--sunk);padding:8px 10px}
+table.inner{font-size:.85rem;background:var(--surface);border-radius:6px}
+table.inner td,table.inner th{padding:5px 8px}
+.chart svg{display:block;width:100%;min-width:560px;height:auto}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.83rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.status{font-size:.85rem;color:var(--muted)}
+footer{color:var(--muted);font-size:.82rem;max-width:75ch}
+footer a{color:var(--accent)}
+.backup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;background:var(--surface)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:6px;font-weight:600;z-index:20}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .2s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,6px)}}}
+</style>
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Vuokrakirja</h1>
+      <p>Vuokrat, kulut, kassavirta ja lomake 7H yhdessä paikassa.</p>
+    </div>
+    <div class="yearsel">
+      <span class="label">Vuosi</span>
+      <select id="year" aria-label="Valitse vuosi" style="width:auto"></select>
+    </div>
+  </header>
+
+  <div class="backup">
+    <span class="small muted" id="storeInfo">Tiedot tallentuvat tämän selaimen muistiin. Ne eivät siirry muille laitteille eivätkä kenellekään muulle.</span>
+    <span class="row">
+      <button id="expBtn">Vie varmuuskopio</button>
+      <button id="impBtn">Tuo varmuuskopio</button>
+      <input type="file" id="impFile" accept="application/json,.json" hidden>
+    </span>
+  </div>
+  <div id="impConfirm" class="banner" hidden>
+    <span id="impText"></span>
+    <span class="row"><button id="impYes" class="danger">Korvaa tiedot</button><button id="impNo">Peruuta</button></span>
+  </div>
+
+  <div id="exBanner" class="banner" hidden>
+    <span><strong>Esimerkkidataa.</strong> Kohteet ja kirjaukset, joissa on merkintä ”esimerkki”, ovat kuvitteellisia. Poista ne ennen kuin kirjaat omat tietosi.</span>
+    <button id="delEx" class="danger">Poista esimerkit</button>
+  </div>
+  <div id="exConfirm" class="banner" hidden>
+    <span>Poistetaanko kaikki esimerkkikohteet, -lainat ja -kirjaukset pysyvästi?</span>
+    <span class="row"><button id="delExYes" class="danger">Poista</button><button id="delExNo">Peruuta</button></span>
+  </div>
+
+  <nav class="tabs" aria-label="Näkymät">
+    <a href="#yleiskuva" data-v="yleiskuva">Yleiskuva</a>
+    <a href="#kirjaukset" data-v="kirjaukset">Kirjaukset</a>
+    <a href="#kohteet" data-v="kohteet">Kohteet ja lainat</a>
+    <a href="#vero" data-v="vero">Veroilmoitus</a>
+  </nav>
+  <div id="status" class="status" role="status">Ladataan tietoja…</div>
+
+  <!-- YLEISKUVA -->
+  <section id="v-yleiskuva" class="view" hidden>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2" style="margin-top:20px">
+      <div class="panel">
+        <div class="row between"><h2>Kassavirta kuukausittain</h2>
+          <select id="flow-kohde" aria-label="Kaavion kohde" style="width:auto"></select></div>
+        <div class="row">
+          <div class="legend"><span><i style="background:var(--bar-in)"></i>Tulot</span><span><i style="background:var(--bar-out)"></i>Menot</span><span><i style="background:var(--net);border-radius:50%"></i>Netto</span></div></div>
+        <div class="chart tablewrap" id="chart"></div>
+      </div>
+      <div class="panel">
+        <div class="row between"><h2>Maksamattomat vuokrat</h2><span id="lateCount" class="pill"></span></div>
+        <div id="late"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:20px">
+      <h2>Kassavirta kohteittain</h2>
+      <p class="small muted" style="margin:0">Avaa rivi nähdäksesi erittelyn lajeittain ja yksittäiset kirjaukset. Kirjausta napauttamalla pääset muokkaamaan sitä.</p>
+      <div class="tablewrap" id="flowTable"></div>
+      <p class="small muted" style="margin:0" id="flowNote"></p>
+      <div class="row between" style="margin-top:8px"><h3>Kuukausittain</h3>
+        <select id="flow-months-kohde" aria-label="Kuukausilaskelman kohde" style="width:auto"></select></div>
+      <div class="tablewrap" id="flowMonths"></div>
+    </div>
+    <div class="panel" style="margin-top:20px">
+      <h2>Kohteet ja tuotto</h2>
+      <div class="tablewrap" id="yieldTable"></div>
+      <p class="small muted" style="margin:0">Bruttotuotto = sopimusvuokra × 12 / hankintahinta. Nettotuotto = valitun vuoden vuokratulot miinus ylläpito- ja korjauskulut (ilman korkoja ja lyhennyksiä) / hankintahinta. Kassavirta sisältää korot ja lyhennykset.</p>
+    </div>
+  </section>
+
+  <!-- KIRJAUKSET -->
+  <section id="v-kirjaukset" class="view" hidden>
+    <div class="panel">
+      <h2 id="entryTitle">Uusi kirjaus</h2>
+      <form class="f" id="entryForm" autocomplete="off">
+        <label>Päivämäärä<input type="date" id="e-pvm" required></label>
+        <label>Kohde<select id="e-kohde" required></select></label>
+        <label>Laji<select id="e-tyyppi" required></select></label>
+        <label>Summa (€)<input type="number" step="0.01" min="0" id="e-summa" required inputmode="decimal"></label>
+        <label id="e-laina-l" hidden>Laina<select id="e-laina"></select></label>
+        <label class="wide">Selite<input type="text" id="e-selite" maxlength="200" placeholder="Esim. lokakuun vuokra, Taloyhtiö Oy vastike"></label>
+        <p class="wide small muted" id="e-hint" style="margin:0"></p>
+        <p class="wide note" id="e-preview" hidden style="margin:0"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="e-save">Tallenna kirjaus</button>
+          <button type="button" id="e-cancel" hidden>Peruuta muokkaus</button>
+          <button type="button" id="e-del" class="danger" hidden>Poista kirjaus</button>
+        </div>
+      </form>
+    </div>
+    <div class="panel" style="margin-top:20px">
+      <div class="row between">
+        <h2>Kirjaukset <span class="muted" id="entryYear"></span></h2>
+        <div class="row">
+          <select id="flt-kohde" aria-label="Suodata kohteen mukaan" style="width:auto"></select>
+          <select id="flt-ryhma" aria-label="Suodata lajin mukaan" style="width:auto">
+            <option value="">Kaikki lajit</option><option value="tulo">Tulot</option><option value="meno">Menot</option>
+          </select>
+          <button id="csvBtn" title="Tallenna vuoden kirjaukset CSV-tiedostona">Tallenna CSV</button>
+        </div>
+      </div>
+      <div class="tablewrap" id="entries"></div>
+    </div>
+  </section>
+
+  <!-- KOHTEET -->
+  <section id="v-kohteet" class="view" hidden>
+    <div class="grid2">
+      <div class="panel">
+        <h2 id="kTitle">Lisää kohde</h2>
+        <form class="f" id="kForm" autocomplete="off">
+          <label class="wide">Nimi<input id="k-nimi" required maxlength="80" placeholder="Esim. Kalliolan yksiö"></label>
+          <label>Asunto-osakeyhtiö<input id="k-yhtio" maxlength="120"></label>
+          <label>Y-tunnus<input id="k-ytunnus" maxlength="12" placeholder="1234567-8"></label>
+          <label>Huoneisto<input id="k-huoneisto" maxlength="20" placeholder="A 12"></label>
+          <label>Omistusosuus (%)<input type="number" id="k-osuus" min="1" max="100" step="0.01" value="100"></label>
+          <label>Hankintahinta (€)<input type="number" id="k-hinta" min="0" step="1"></label>
+          <label>Vuokra (€/kk)<input type="number" id="k-vuokra" min="0" step="0.01"></label>
+          <label>Vesiennakko (€/kk)<input type="number" id="k-vesi" min="0" step="0.01"></label>
+          <label>Eräpäivä (kk:n päivä)<input type="number" id="k-era" min="1" max="31" value="1"></label>
+          <label>Vuokralainen<input id="k-vuokralainen" maxlength="80"></label>
+          <label>Vuokrasuhde alkoi<input type="month" id="k-alku"></label>
+          <label>Vuokrasuhde päättyi<input type="month" id="k-loppu"></label>
+          <label>Vakuuden laji<select id="k-vakuuslaji"><option value="">Ei vakuutta</option><option value="raha">Rahavakuus</option><option value="kela">Kelan maksusitoumus</option><option value="takaus">Pankkitakaus tai muu takaus</option></select></label>
+          <label>Vuokravakuus (€)<input type="number" id="k-vakuus" min="0" step="0.01"></label>
+          <label>Vakuus saatu<input type="date" id="k-vakuuspvm"></label>
+          <div class="actions">
+            <button type="submit" class="primary">Tallenna kohde</button>
+            <button type="button" id="k-cancel" hidden>Peruuta</button>
+            <button type="button" id="k-del" class="danger" hidden>Poista kohde</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel">
+        <h2 id="lTitle">Lisää laina</h2>
+        <form class="f" id="lForm" autocomplete="off">
+          <label class="wide">Nimi<input id="l-nimi" required maxlength="80" placeholder="Esim. Asuntolaina, Kallio"></label>
+          <label>Kohde<select id="l-kohde"></select></label>
+          <label>Pankki<input id="l-pankki" maxlength="60"></label>
+          <label>Lainan saldo alussa (€)<input type="number" id="l-saldo" min="0" step="0.01"></label>
+          <label>Saldo päivältä<input type="date" id="l-pvm"></label>
+          <div class="actions">
+            <button type="submit" class="primary">Tallenna laina</button>
+            <button type="button" id="l-cancel" hidden>Peruuta</button>
+            <button type="button" id="l-del" class="danger" hidden>Poista laina</button>
+          </div>
+        </form>
+        <p class="small muted" style="margin:0">Kirjaa lainan korot ja lyhennykset Kirjaukset-välilehdellä lajeilla ”Lainan korko” ja ”Lainan lyhennys”. Saldo lasketaan lyhennyksistä.</p>
+      </div>
+    </div>
+    <div id="delConfirm" class="banner" hidden style="margin-top:20px"></div>
+    <div class="panel" style="margin-top:20px">
+      <h2>Kohteet</h2><div class="tablewrap" id="kList"></div>
+      <h2>Lainat</h2><div class="tablewrap" id="lList"></div>
+    </div>
+  </section>
+
+  <!-- VERO -->
+  <section id="v-vero" class="view" hidden>
+    <div class="note">Lomakkeella 7H ilmoitetaan jokaisesta osakehuoneistosta erikseen oma osuus bruttovuokrista ja kuluista. Lainan korkoja ei ilmoiteta 7H:lla, vaan tulonhankkimisvelan korkoina OmaVerossa (tai lomakkeella 50B). Kulut vähennetään maksuvuonna.</div>
+    <div class="row between">
+      <h2 id="taxTitle">Veroilmoitus</h2>
+      <div class="row"><button id="copyRep">Kopioi yhteenveto</button><button id="saveRep">Tallenna raportti</button></div>
+    </div>
+    <div class="grid2" id="taxCards"></div>
+    <div class="grid2" style="margin-top:20px">
+      <div class="panel" id="taxInterest"></div>
+      <div class="panel" id="taxEstimate"></div>
+    </div>
+    <div class="panel" id="taxOther" style="margin-top:20px"></div>
+  </section>
+
+  <footer>
+    Laskelmat perustuvat kirjaamiisi tietoihin ja Verohallinnon ohjeisiin (<a href="https://www.vero.fi/henkiloasiakkaat/omaisuus/vuokratulot/asunto-osake-mitka-kulut-voi-vahentaa/" target="_blank" rel="noopener">vero.fi: asunto-osake – mitkä kulut voi vähentää</a>, <a href="https://www.vero.fi/tietoa-verohallinnosta/yhteystiedot-ja-asiointi/lomakkeet/tayttoohjeet/7h-vuokratulot--osakehuoneistot-t%C3%A4ytt%C3%B6ohje/" target="_blank" rel="noopener">7H-täyttöohje</a>). Veroarvio on suuntaa-antava eikä ota huomioon muita pääomatulojasi. Tiedot tallentuvat vain tähän selaimeen tällä laitteella. Ota säännöllisesti varmuuskopio.
+  </footer>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(function(){
+"use strict";
+// ---------- Constants ----------
+const TYPES = {
+  vuokra:      {n:"Vuokratulo",                         g:"tulo", f:"2.1", h:"Maksu kuittaa automaattisesti vanhimman avoimen vuokran, ja ylijäämä siirtyy seuraavaan kuukauteen."},
+  muutulo:     {n:"Muu vuokraan liittyvä tulo",         g:"tulo", f:"2.1", h:"Esim. vuokralaiselta laskutetut vesimaksut. Palautettava vuokravakuus ei ole tuloa."},
+  hoitovastike:{n:"Hoitovastike",                       g:"meno", f:"2.2"},
+  vesi:        {n:"Vesimaksu",                          g:"meno", f:"2.2"},
+  pv_tulo:     {n:"Pääomavastike, tuloutettu",          g:"meno", f:"2.3", h:"Vähennyskelpoinen vain, jos taloyhtiö tulouttaa vastikkeen kirjanpidossaan. Tarkista isännöitsijältä."},
+  pv_rahasto:  {n:"Pääomavastike, rahastoitu",          g:"meno", f:"hm",  h:"Ei vähennetä vuokratuloista. Lisätään hankintamenoon, kun asunto myydään."},
+  vuosikorjaus:{n:"Vuosikorjaus",                       g:"meno", f:"2.4", h:"Esim. maalaus, tapetointi, kodinkoneen tai kaappien uusiminen. Remontin pitää olla tehty vuokrauksen aikana."},
+  perusparannus:{n:"Perusparannus (10 v tasapoisto)",   g:"meno", f:"poisto", h:"Asunnon parantaminen tai laajentaminen. Vähennetään 1/10 vuodessa kymmenen vuoden ajan kohdassa Muut kulut."},
+  irtain:      {n:"Kalusteet ja kodinkoneet",           g:"meno", f:"2.5", h:"Vähennetään ostovuonna. Yli 1 000 € tai pitkäikäisen irtaimen voi vaihtoehtoisesti poistaa 25 %:n vuosipoistoin."},
+  vakuutus:    {n:"Vakuutusmaksu",                      g:"meno", f:"2.5"},
+  valitys:     {n:"Ilmoitus- tai välityskulu",          g:"meno", f:"2.5"},
+  matka:       {n:"Vuokraukseen liittyvä matka",        g:"meno", f:"2.5", h:"Todelliset kulut: esim. asunnon esittely, sopimuksen solmiminen, remonttimatkat."},
+  muu_vah:     {n:"Muu vähennyskelpoinen kulu",         g:"meno", f:"2.5"},
+  korko:       {n:"Lainan korko",                       g:"meno", f:"korko", h:"Ei 7H:lle. Ilmoitetaan tulonhankkimisvelan korkona."},
+  lyhennys:    {n:"Lainan lyhennys",                    g:"meno", f:"none", h:"Vaikuttaa kassavirtaan, ei verotukseen."},
+  muu_ei:      {n:"Muu meno (ei vähennyskelpoinen)",    g:"meno", f:"none"}
+};
+const MONTHS = ["tammi","helmi","maalis","huhti","touko","kesä","heinä","elo","syys","loka","marras","joulu"];
+const eur = new Intl.NumberFormat("fi-FI",{style:"currency",currency:"EUR"});
+const eur0 = new Intl.NumberFormat("fi-FI",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+const pct = n => (isFinite(n)? n.toLocaleString("fi-FI",{minimumFractionDigits:1,maximumFractionDigits:1})+" %" : "–");
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2 = n => Math.round(n*100)/100;
+
+// ---------- State ----------
+const S = {kohteet:[], lainat:[], kirjaukset:[], loaded:{k:false,l:false,e:false}, writable:true, db:null,
+  year: new Date().getFullYear(), view:"yleiskuva", editEntry:null, editK:null, editL:null};
+const today = new Date();
+const todayStr = today.toISOString().slice(0,10);
+
+// ---------- Helpers ----------
+function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2200);}
+function kohdeName(id){const k=S.kohteet.find(x=>x.id===id);return k?k.nimi:"(poistettu kohde)";}
+function yearOf(e){return Number(String(e.pvm||"").slice(0,4));}
+function sumBy(list,fn){return r2(list.reduce((a,e)=>a+(fn(e)||0),0));}
+function amt(e){return Number(e.summa)||0;}
+function entriesFor(year,kohdeId){return S.kirjaukset.filter(e=>yearOf(e)===year&&(!kohdeId||e.kohdeId===kohdeId));}
+function ymKey(y,m){return y+"-"+String(m+1).padStart(2,"0");}
+
+// Kirjaukset ovat koko kohteen summia; verolaskelmat oman omistusosuuden mukaan.
+function shareOf(kohdeId){const k=S.kohteet.find(x=>x.id===kohdeId);const o=Number(k&&k.osuus);return (o>0&&o<=100?o:100)/100;}
+function ownAmt(e){return r2(amt(e)*shareOf(e.kohdeId));}
+function tax7H(k,year){
+  const amt=ownAmt;
+  const es = entriesFor(year,k.id);
+  const by = f => es.filter(e=>TYPES[e.tyyppi]&&TYPES[e.tyyppi].f===f);
+  const poistot = S.kirjaukset.filter(e=>e.kohdeId===k.id&&e.tyyppi==="perusparannus").map(e=>{
+    const y0=yearOf(e); return (year>=y0&&year<y0+10)?{e,osa:r2(amt(e)/10),vuosi:year-y0+1}:null}).filter(Boolean);
+  const f = {
+    "2.1": sumBy(by("2.1"),amt), "2.2": sumBy(by("2.2"),amt), "2.3": sumBy(by("2.3"),amt), "2.4": sumBy(by("2.4"),amt),
+    "2.5_kulut": sumBy(by("2.5"),amt), "2.5_poisto": sumBy(poistot,p=>p.osa)
+  };
+  f["2.5"]=r2(f["2.5_kulut"]+f["2.5_poisto"]);
+  f.kulut=r2(f["2.2"]+f["2.3"]+f["2.4"]+f["2.5"]);
+  f.tulos=r2(f["2.1"]-f.kulut);
+  f.korot=sumBy(by("korko"),amt);
+  f.rahasto=sumBy(by("hm"),amt);
+  f.poistot=poistot;
+  f.d={"2.1":by("2.1"),"2.2":by("2.2"),"2.3":by("2.3"),"2.4":by("2.4"),"2.5":by("2.5")};
+  return f;
+}
+function capitalTax(x){ if(x<=0) return 0; return r2(Math.min(x,30000)*0.30 + Math.max(0,x-30000)*0.34); }
+
+const FLOW_ROWS=[
+  {n:"Vuokratulot",t:["vuokra"],g:"tulo"},
+  {n:"Muut tulot",t:["muutulo"],g:"tulo"},
+  {n:"Hoitovastikkeet ja vesi",t:["hoitovastike","vesi"],g:"meno"},
+  {n:"Pääomavastikkeet",t:["pv_tulo","pv_rahasto"],g:"meno"},
+  {n:"Korjaukset ja hankinnat",t:["vuosikorjaus","perusparannus","irtain"],g:"meno"},
+  {n:"Muut kulut",t:["vakuutus","valitys","matka","muu_vah","muu_ei"],g:"meno"},
+  {n:"Lainan korot",t:["korko"],g:"meno"},
+  {n:"Lainan lyhennykset",t:["lyhennys"],g:"meno"}
+];
+function renderFlowTable(y){
+  if(!S.kohteet.length){$("flowTable").innerHTML=`<div class="empty">Lisää kohde, niin kassavirta lasketaan tähän kohteittain.</div>`;$("flowNote").textContent="";return;}
+  const cols=S.kohteet.map(k=>({id:k.id,n:k.nimi,es:entriesFor(y,k.id)})).concat(S.kohteet.length>1?[{id:"",n:"Yhteensä",es:entriesFor(y)}]:[]);
+  const sum=(es,ts)=>sumBy(es.filter(e=>ts.includes(e.tyyppi)),amt);
+  const months=y<today.getFullYear()?12:y>today.getFullYear()?0:today.getMonth()+1;
+  const cell=(v,cls="")=>`<td class="n ${cls}">${v?eur.format(v):"–"}</td>`;
+  const row=(label,vals,cls="")=>`<tr class="${cls}"><td>${label}</td>${vals.map(v=>cell(v.v,v.c||"")).join("")}</tr>`;
+  S.flowOpen=S.flowOpen||new Set();
+  let h=`<table class="flow"><thead><tr><th></th>${cols.map(c=>`<th class="n">${esc(c.n)}</th>`).join("")}</tr></thead><tbody>`;
+  FLOW_ROWS.forEach((r,ri)=>{
+    const sg=r.g==="meno"?-1:1;
+    const vals=cols.map(c=>({v:sg*sum(c.es,r.t)})); if(!vals.some(x=>x.v)) return;
+    const open=S.flowOpen.has(ri);
+    h+=`<tr class="click flowcat" data-flow="${ri}" tabindex="0" aria-expanded="${open}"><td><span class="caret">${open?"▾":"▸"}</span> ${r.n}</td>${vals.map(v=>cell(v.v)).join("")}</tr>`;
+    if(!open) return;
+    // erittely lajeittain
+    r.t.forEach(t=>{const sv=cols.map(c=>({v:sg*sum(c.es,[t])})); if(sv.some(x=>x.v)) h+=`<tr class="sub"><td>${esc(TYPES[t].n)}</td>${sv.map(v=>cell(v.v)).join("")}</tr>`;});
+    // yksittäiset kirjaukset
+    const list=entriesFor(y).filter(e=>r.t.includes(e.tyyppi)).sort((a,b)=>a.pvm<b.pvm?-1:a.pvm>b.pvm?1:0);
+    h+=`<tr class="detail"><td colspan="${cols.length+1}"><div class="tablewrap"><table class="inner"><thead><tr><th>Pvm</th><th>Kohde</th><th>Laji</th><th>Selite</th><th class="n">Summa</th></tr></thead><tbody>${
+      list.map(e=>`<tr class="click" data-edit="${esc(e.id)}" tabindex="0"><td class="num">${fiDate(e.pvm)}</td><td>${esc(kohdeName(e.kohdeId))}</td><td>${esc(TYPES[e.tyyppi].n)}</td><td>${esc(e.selite||"")}</td><td class="n">${eur.format(sg*amt(e))}</td></tr>`).join("")
+    }</tbody></table></div></td></tr>`;
+  });
+  const net=cols.map(c=>r2(sumBy(c.es.filter(e=>TYPES[e.tyyppi]?.g==="tulo"),amt)-sumBy(c.es.filter(e=>TYPES[e.tyyppi]?.g==="meno"),amt)));
+  const ly=cols.map(c=>sum(c.es,["lyhennys"]));
+  h+=`<tr class="total"><td>Nettokassavirta</td>${net.map(v=>cell(v,v<0?"neg":"pos")).join("")}</tr>`;
+  if(months) h+=row("Keskimäärin kuukaudessa",net.map(v=>({v:r2(v/months),c:v<0?"neg":""})));
+  if(ly.some(v=>v)) h+=row("Nettokassavirta ilman lyhennyksiä",net.map((v,i)=>{const x=r2(v+ly[i]);return {v:x,c:x<0?"neg":"pos"};}));
+  $("flowTable").innerHTML=h+"</tbody></table>";
+  renderFlowMonths(y);
+  $("flowNote").textContent=`Koko kohteen rahaliikenne vuonna ${y}${months&&months<12?` (${months} kuukautta)`:""}, maksupäivien mukaan. Lyhennykset pienentävät kassavirtaa, mutta kasvattavat omaa pääomaa asunnossa. Siksi erillinen rivi näyttää kassavirran ilman niitä.`;
+}
+function renderFlowMonths(y){
+  const kid=$("flow-months-kohde").value;
+  const fk=kid; kohdeOptions($("flow-months-kohde"),"Kaikki kohteet",fk);
+  const es=entriesFor(y,$("flow-months-kohde").value);
+  const lastM=y<today.getFullYear()?11:y>today.getFullYear()?-1:today.getMonth();
+  const used=FLOW_ROWS.filter(r=>es.some(e=>r.t.includes(e.tyyppi)));
+  if(lastM<0||!es.length){$("flowMonths").innerHTML=`<div class="empty">Ei kirjauksia vuodelta ${y}.</div>`;return;}
+  let cum=0, tot=used.map(()=>0), totNet=0;
+  let h=`<table><thead><tr><th>Kuukausi</th>${used.map(r=>`<th class="n">${r.n}</th>`).join("")}<th class="n">Netto</th><th class="n">Kertymä</th></tr></thead><tbody>`;
+  for(let m=0;m<=lastM;m++){
+    const key=ymKey(y,m); const me=es.filter(e=>e.pvm.slice(0,7)===key);
+    const vals=used.map((r,i)=>{const v=(r.g==="meno"?-1:1)*sumBy(me.filter(e=>r.t.includes(e.tyyppi)),amt); tot[i]=r2(tot[i]+v); return v;});
+    const net=r2(vals.reduce((a,b)=>a+b,0)); cum=r2(cum+net); totNet=r2(totNet+net);
+    h+=`<tr><td>${MONTHS[m]}kuu</td>${vals.map(v=>`<td class="n">${v?eur.format(v):"–"}</td>`).join("")}<td class="n ${net<0?"neg":"pos"}">${eur.format(net)}</td><td class="n ${cum<0?"neg":""}">${eur.format(cum)}</td></tr>`;
+  }
+  h+=`<tr class="total"><td>Yhteensä</td>${tot.map(v=>`<td class="n">${eur.format(v)}</td>`).join("")}<td class="n ${totNet<0?"neg":"pos"}">${eur.format(totNet)}</td><td></td></tr>`;
+  $("flowMonths").innerHTML=h+"</tbody></table>";
+}
+function monthlyFlow(year,kohdeId){
+  const m = Array.from({length:12},()=>({in:0,out:0}));
+  entriesFor(year,kohdeId).forEach(e=>{const t=TYPES[e.tyyppi]; if(!t) return; const mi=Number(e.pvm.slice(5,7))-1; if(mi<0||mi>11) return;
+    if(t.g==="tulo") m[mi].in+=amt(e); else m[mi].out+=amt(e);});
+  return m.map(x=>({in:r2(x.in),out:r2(x.out),net:r2(x.in-x.out)}));
+}
+
+// FIFO: jokainen vuokramaksu kuittaa vanhimman avoimen vuokrakuukauden, ylijäämä siirtyy seuraavaan.
+function dueOf(k){return r2((Number(k.vuokra)||0)+(Number(k.vesiennakko)||0));}
+// Vuokrasuhteet: aiemmat jaksot (k.jaksot) + nykyinen (kohteen omat kentät), aikajärjestyksessä.
+function periodsOf(k){
+  const cur={alku:k.alku,loppu:k.loppu,vuokra:k.vuokra,vesiennakko:k.vesiennakko,era:k.era,vuokralainen:k.vuokralainen,nykyinen:true};
+  return [...(Array.isArray(k.jaksot)?k.jaksot:[]),cur].filter(p=>p.alku&&dueOf(p)>0).sort((a,b)=>a.alku<b.alku?-1:1);
+}
+function allocate(k){
+  const pays=S.kirjaukset.filter(e=>e.kohdeId===k.id&&e.tyyppi==="vuokra").sort((a,b)=>a.pvm<b.pvm?-1:a.pvm>b.pvm?1:(a.id<b.id?-1:1));
+  const res={months:[],perEntry:{},extra:0};
+  const periods=periodsOf(k);
+  if(!periods.length){pays.forEach(p=>res.perEntry[p.id]=[]);return res;}
+  const nowKey=ymKey(today.getFullYear(),today.getMonth());
+  let y,m,pi=0;
+  const setP=()=>{[y,m]=periods[pi].alku.split("-").map(Number);m-=1;};
+  setP();
+  const per=()=>periods[pi];
+  const nextKey=()=>{
+    // seuraava kuukausi: vaihtaa jaksoa, kun nykyinen päättyy ja seuraava alkaa
+    while(true){
+      const key=ymKey(y,m), p=per();
+      if(p.loppu&&key>p.loppu){ if(pi+1<periods.length){pi++;setP();continue;} return null; }
+      if(pi+1<periods.length&&key>=periods[pi+1].alku){pi++;setP();continue;}
+      return key;
+    }
+  };
+  const mk=()=>{const key=nextKey(); if(!key) return null; const p=per(); const dim=new Date(y,m+1,0).getDate();const d=Math.min(Number(p.era)||1,dim);
+    const mo={key,due:key+"-"+String(d).padStart(2,"0"),rent:dueOf(p),paid:0};m++;if(m>11){m=0;y++;}return mo;};
+  // kuukaudet nykyhetkeen asti
+  while(true){const key=nextKey(); if(!key||key>nowKey) break; res.months.push(mk());}
+  const ended=()=>nextKey()===null;
+  let i=0;
+  for(const p of pays){
+    let left=r2(amt(p)); const parts=[];
+    while(left>0.004){
+      if(i>=res.months.length){ if(ended()||res.months.length>600) break; const mo=mk(); if(!mo) break; res.months.push(mo); }
+      const mo=res.months[i]; const open=r2(mo.rent-mo.paid);
+      if(open<=0.004){i++;continue;}
+      const take=r2(Math.min(open,left)); mo.paid=r2(mo.paid+take); left=r2(left-take); parts.push({key:mo.key,amt:take});
+      if(mo.paid+0.004>=mo.rent) i++;
+    }
+    if(left>0.004){parts.push({key:"yli",amt:left});res.extra=r2(res.extra+left);}
+    res.perEntry[p.id]=parts;
+  }
+  return res;
+}
+function allocAll(){S.alloc={};S.kohteet.forEach(k=>S.alloc[k.id]=allocate(k));}
+function lateRents(){
+  const out=[];
+  S.kohteet.forEach(k=>{
+    const a=S.alloc[k.id]; if(!a) return;
+    a.months.forEach(mo=>{
+      if(mo.due.slice(0,7)>todayStr.slice(0,7)) return;
+      if(mo.paid+0.005<mo.rent){
+        const overdue=mo.due<todayStr; const days=Math.floor((today-new Date(mo.due+"T00:00:00"))/86400000);
+        out.push({k,key:mo.key,due:mo.due,rent:mo.rent,paid:mo.paid,missing:r2(mo.rent-mo.paid),overdue,days});
+      }
+    });
+  });
+  return out.sort((a,b)=>a.due<b.due?-1:1);
+}
+function allocText(e){
+  const k=S.kohteet.find(x=>x.id===e.kohdeId); const parts=(S.alloc[e.kohdeId]||{}).perEntry?.[e.id];
+  if(!k||!Number(k.vuokra)||!k.alku) return "";
+  if(!parts||!parts.length) return "";
+  const nowKey=todayStr.slice(0,7);
+  return "Kuittaa: "+parts.map(p=>p.key==="yli"?`ylimaksu ${eur.format(p.amt)}`:`${MONTHS[Number(p.key.slice(5))-1]} ${p.key.slice(0,4)} ${eur.format(p.amt)}${p.key>nowKey?" (ennakko)":""}`).join(", ");
+}
+
+function loanBalance(l){
+  const ly=sumBy(S.kirjaukset.filter(e=>e.tyyppi==="lyhennys"&&e.lainaId===l.id&&(!l.pvm||e.pvm>=l.pvm)),amt);
+  return r2((Number(l.saldo)||0)-ly);
+}
+
+// ---------- Rendering ----------
+function renderYearSel(){
+  const ys=new Set([today.getFullYear(),S.year]); S.kirjaukset.forEach(e=>{const y=yearOf(e); if(y) ys.add(y);});
+  const arr=[...ys].sort((a,b)=>b-a); const sel=$("year");
+  sel.innerHTML=arr.map(y=>`<option value="${y}"${y===S.year?" selected":""}>${y}</option>`).join("");
+}
+function kohdeOptions(sel, incAll, val){
+  sel.innerHTML=(incAll?`<option value="">${incAll}</option>`:"")+S.kohteet.map(k=>`<option value="${esc(k.id)}">${esc(k.nimi)}</option>`).join("");
+  if(val!=null) sel.value=val;
+}
+
+function render(){
+  const ready=S.loaded.k&&S.loaded.l&&S.loaded.e;
+  allocAll();
+  $("exBanner").hidden = !(S.kohteet.some(k=>k.esimerkki)||S.kirjaukset.some(e=>e.esimerkki)||S.lainat.some(l=>l.esimerkki)) || !$("exConfirm").hidden;
+  renderYearSel();
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.v===S.view?"page":"false"));
+  document.querySelectorAll(".view").forEach(v=>v.hidden = v.id!=="v-"+S.view);
+  if(ready) $("status").hidden=true;
+  ({yleiskuva:renderOverview,kirjaukset:renderEntries,kohteet:renderKohteet,vero:renderTax})[S.view]();
+}
+
+function renderOverview(){
+  const y=S.year, es=entriesFor(y);
+  const inc=sumBy(es.filter(e=>TYPES[e.tyyppi]?.g==="tulo"),amt);
+  const outAll=sumBy(es.filter(e=>TYPES[e.tyyppi]?.g==="meno"),amt);
+  const net=r2(inc-outAll);
+  const tulos=r2(S.kohteet.reduce((a,k)=>a+tax7H(k,y).tulos,0));
+  const korot=sumBy(es.filter(e=>e.tyyppi==="korko"),ownAmt);
+  const verot=capitalTax(r2(tulos-korot));
+  const late=lateRents().filter(r=>r.overdue);
+  $("kpis").innerHTML=`
+    <div class="kpi"><span class="label">Vuokratulot ${y}</span><span class="v">${eur0.format(inc)}</span><span class="s">${S.kohteet.length} kohdetta</span></div>
+    <div class="kpi"><span class="label">Menot ${y}</span><span class="v">${eur0.format(outAll)}</span><span class="s">sis. korot ja lyhennykset</span></div>
+    <div class="kpi"><span class="label">Nettokassavirta</span><span class="v ${net<0?"neg":"pos"}">${eur0.format(net)}</span><span class="s">${eur0.format(net/12)} / kk keskimäärin</span></div>
+    <div class="kpi"><span class="label">Verotettava (arvio)</span><span class="v">${eur0.format(Math.max(0,r2(tulos-korot)))}</span><span class="s">vero n. ${eur0.format(verot)}</span></div>
+    <div class="kpi"><span class="label">Erääntyneet vuokrat</span><span class="v ${late.length?"neg":""}">${late.length}</span><span class="s">${late.length?eur0.format(sumBy(late,r=>r.missing))+" maksamatta":"kaikki maksettu"}</span></div>`;
+  const fk=$("flow-kohde").value; kohdeOptions($("flow-kohde"),"Kaikki kohteet",fk);
+  renderChart(monthlyFlow(y,$("flow-kohde").value));
+  renderFlowTable(y);
+  // Late
+  const all=lateRents();
+  $("lateCount").textContent= late.length? late.length+" erääntynyt":"ajan tasalla";
+  $("lateCount").className="pill "+(late.length?"bad":"ok");
+  $("late").innerHTML = !S.kohteet.some(k=>Number(k.vuokra)&&k.alku) ? `<div class="empty">Lisää kohteelle vuokra, eräpäivä ja vuokrasuhteen alkukuukausi, niin maksamattomat vuokrat näkyvät tässä.</div>`
+   : !all.length ? `<div class="empty">Kaikki vuokrat on kirjattu maksetuiksi tähän kuukauteen asti.</div>`
+   : `<div class="tablewrap"><table><thead><tr><th>Kohde</th><th>Kuukausi</th><th>Eräpäivä</th><th class="n">Puuttuu</th><th></th></tr></thead><tbody>${
+     all.map(r=>`<tr><td>${esc(r.k.nimi)}</td><td>${MONTHS[Number(r.key.slice(5))-1]}kuu ${r.key.slice(0,4)}</td>
+       <td>${fiDate(r.due)} ${r.overdue?`<span class="pill bad">${r.days} pv myöhässä</span>`:`<span class="pill">erääntyy</span>`}</td>
+       <td class="n">${eur.format(r.missing)}</td>
+       <td><button class="ghost" data-pay="${esc(r.k.id)}|${r.key}|${r.missing}">Kirjaa maksu</button></td></tr>`).join("")}</tbody></table></div>`;
+  // Yield table
+  if(!S.kohteet.length){$("yieldTable").innerHTML=`<div class="empty">Ei kohteita vielä. Lisää ensimmäinen kohde välilehdellä Kohteet ja lainat.</div>`;return;}
+  const rows=S.kohteet.map(k=>{
+    const es=entriesFor(y,k.id); const t={"2.1":sumBy(es.filter(e=>TYPES[e.tyyppi]?.f==="2.1"),amt)};
+    const opex=sumBy(es.filter(e=>["2.2","2.3","2.4","2.5"].includes(TYPES[e.tyyppi]?.f)),amt);
+    const hinta=Number(k.hankintahinta)||0;
+    const brutto=hinta? (Number(k.vuokra)||0)*12/hinta*100 : NaN;
+    const netto=hinta? (t["2.1"]-opex)/hinta*100 : NaN;
+    const cf=r2(sumBy(es.filter(e=>TYPES[e.tyyppi]?.g==="tulo"),amt)-sumBy(es.filter(e=>TYPES[e.tyyppi]?.g==="meno"),amt));
+    const loans=S.lainat.filter(l=>l.kohdeId===k.id); const bal=sumBy(loans,loanBalance);
+    return `<tr><td><strong>${esc(k.nimi)}</strong>${k.esimerkki?' <span class="pill ex">esimerkki</span>':""}<div class="small muted">${esc(k.vuokralainen||"")}</div></td>
+      <td class="n">${k.vuokra?eur.format(k.vuokra):"–"}${Number(k.vesiennakko)?`<div class="small muted">+ vesi ${eur.format(k.vesiennakko)}</div>`:""}</td><td class="n">${hinta?eur0.format(hinta):"–"}</td>
+      <td class="n">${pct(brutto)}</td><td class="n">${pct(netto)}</td>
+      <td class="n ${cf<0?"neg":""}">${eur0.format(cf)}</td><td class="n">${loans.length?eur0.format(bal):"–"}</td></tr>`;}).join("");
+  $("yieldTable").innerHTML=`<table><thead><tr><th>Kohde</th><th class="n">Vuokra/kk</th><th class="n">Hankintahinta</th><th class="n">Bruttotuotto</th><th class="n">Nettotuotto ${y}</th><th class="n">Kassavirta ${y}</th><th class="n">Lainaa jäljellä</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderChart(m){
+  const W=640,H=230,L=52,R=10,T=12,B=26; const iw=W-L-R, ih=H-T-B;
+  const max=Math.max(100,...m.map(x=>Math.max(x.in,x.out))); const minNet=Math.min(0,...m.map(x=>x.net));
+  const lo=minNet, hi=max; const step=niceStep((hi-lo)/4);
+  const top=Math.ceil(hi/step)*step, bot=Math.floor(lo/step)*step;
+  const yS=v=>T+ih-(v-bot)/(top-bot)*ih; const bw=iw/12;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tulot, menot ja nettokassavirta kuukausittain">`;
+  for(let v=bot;v<=top+1e-6;v+=step){s+=`<line x1="${L}" x2="${W-R}" y1="${yS(v)}" y2="${yS(v)}" stroke="var(--line)" stroke-width="${v===0?1.5:1}" fill="none"/><text x="${L-6}" y="${yS(v)+4}" text-anchor="end">${fmtK(v)}</text>`;}
+  m.forEach((x,i)=>{const cx=L+bw*i; const w=bw*0.32;
+    s+=`<rect x="${cx+bw*0.16}" y="${yS(x.in)}" width="${w}" height="${Math.max(0,yS(0)-yS(x.in))}" fill="var(--bar-in)" rx="1.5"><title>${MONTHS[i]}kuu tulot ${eur.format(x.in)}</title></rect>`;
+    s+=`<rect x="${cx+bw*0.16+w+2}" y="${yS(x.out)}" width="${w}" height="${Math.max(0,yS(0)-yS(x.out))}" fill="var(--bar-out)" rx="1.5"><title>${MONTHS[i]}kuu menot ${eur.format(x.out)}</title></rect>`;
+    s+=`<text x="${cx+bw/2}" y="${H-8}" text-anchor="middle">${MONTHS[i].slice(0,3)}</text>`;});
+  const pts=m.map((x,i)=>`${L+bw*i+bw/2},${yS(x.net)}`).join(" ");
+  s+=`<polyline points="${pts}" fill="none" stroke="var(--net)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  m.forEach((x,i)=>{s+=`<circle cx="${L+bw*i+bw/2}" cy="${yS(x.net)}" r="3.2" fill="var(--net)"><title>${MONTHS[i]}kuu netto ${eur.format(x.net)}</title></circle>`;});
+  $("chart").innerHTML=s+"</svg>";
+}
+function niceStep(raw){const p=Math.pow(10,Math.floor(Math.log10(raw||1)));const f=raw/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p;}
+function fmtK(v){return Math.abs(v)>=1000?(v/1000).toLocaleString("fi-FI",{maximumFractionDigits:1})+" t€":v.toLocaleString("fi-FI")+" €";}
+function fiDate(s){if(!s) return ""; const [y,m,d]=s.split("-"); return `${Number(d)}.${Number(m)}.${y}`;}
+
+function renderEntries(){
+  if(!S.editEntry && document.activeElement?.closest?.("#entryForm")==null){
+    kohdeOptions($("e-kohde"),null,$("e-kohde").value||S.kohteet[0]?.id);
+  }
+  const lv=$("e-laina").value; $("e-laina").innerHTML=`<option value="">–</option>`+S.lainat.map(l=>`<option value="${esc(l.id)}">${esc(l.nimi)}</option>`).join(""); $("e-laina").value=lv;
+  const fk=$("flt-kohde").value; kohdeOptions($("flt-kohde"),"Kaikki kohteet",fk);
+  $("entryYear").textContent=S.year;
+  const g=$("flt-ryhma").value;
+  const list=entriesFor(S.year,$("flt-kohde").value).filter(e=>!g||TYPES[e.tyyppi]?.g===g).sort((a,b)=>a.pvm<b.pvm?1:a.pvm>b.pvm?-1:0);
+  $("e-save").disabled=!S.kohteet.length||!S.writable;
+  if(!S.kohteet.length){$("entries").innerHTML=`<div class="empty">Lisää ensin kohde välilehdellä Kohteet ja lainat. Sen jälkeen voit kirjata vuokrat ja kulut.</div>`;return;}
+  if(!list.length){$("entries").innerHTML=`<div class="empty">Ei kirjauksia vuodelta ${S.year}. Kirjaa ensimmäinen vuokra tai kulu yllä olevalla lomakkeella.</div>`;return;}
+  const tot=sumBy(list,e=>TYPES[e.tyyppi]?.g==="tulo"?amt(e):-amt(e));
+  $("entries").innerHTML=`<table><thead><tr><th>Pvm</th><th>Kohde</th><th>Laji</th><th>Selite</th><th>7H</th><th class="n">Summa</th></tr></thead><tbody>${
+    list.map(e=>{const t=TYPES[e.tyyppi]||{n:e.tyyppi,g:"meno",f:"none"};const sign=t.g==="tulo";
+      return `<tr class="click" data-edit="${esc(e.id)}" tabindex="0"><td class="num">${fiDate(e.pvm)}</td><td>${esc(kohdeName(e.kohdeId))}</td>
+      <td>${esc(t.n)}${e.tyyppi==="vuokra"&&allocText(e)?`<div class="small muted">${esc(allocText(e))}</div>`:""}</td>
+      <td>${esc(e.selite||"")}${e.esimerkki?' <span class="pill ex">esimerkki</span>':""}</td>
+      <td>${fLabel(t.f)}</td>
+      <td class="n ${sign?"pos":""}">${sign?"+":"−"}${eur.format(amt(e))}</td></tr>`;}).join("")
+  }<tr class="total"><td colspan="5">Netto (suodatetut)</td><td class="n">${eur.format(tot)}</td></tr></tbody></table>`;
+}
+function fLabel(f){return ({"2.1":"2.1","2.2":"2.2","2.3":"2.3","2.4":"2.4","2.5":"2.5","poisto":"2.5 poisto","korko":'<span class="pill">korko</span>',"hm":'<span class="pill">hankintameno</span>',"none":'<span class="muted">–</span>'})[f]||"";}
+
+function updateEntryHint(){
+  const t=TYPES[$("e-tyyppi").value]; $("e-hint").textContent=t?.h||"";
+  updatePreview();
+  $("e-laina-l").hidden=!["korko","lyhennys"].includes($("e-tyyppi").value);
+}
+
+function vakuusText(k){
+  const laji=k.vakuuslaji||(Number(k.vakuus)?"raha":"");
+  if(!laji) return "–";
+  const nimi={raha:"Rahavakuus",kela:"Kelan maksusitoumus",takaus:"Takaus"}[laji]||"";
+  const sum=Number(k.vakuus)?eur.format(k.vakuus):(laji==="kela"?"summa puuttuu":"");
+  return `${esc(sum)}<div class="small muted">${nimi}${k.vakuuspvm?", "+fiDate(k.vakuuspvm):""}</div>`;
+}
+function renderKohteet(){
+  const lk=$("l-kohde").value; kohdeOptions($("l-kohde"),"Ei kohdistettu",lk);
+  $("kList").innerHTML=!S.kohteet.length?`<div class="empty">Ei kohteita. Lisää ensimmäinen kohde lomakkeella.</div>`:
+  `<table><thead><tr><th>Nimi</th><th>Yhtiö</th><th>Huoneisto</th><th class="n">Osuus</th><th class="n">Vuokra</th><th>Eräpäivä</th><th>Vuokrasuhde</th><th class="n">Vakuus</th></tr></thead><tbody>${
+   S.kohteet.map(k=>`<tr class="click" data-ek="${esc(k.id)}" tabindex="0"><td><strong>${esc(k.nimi)}</strong>${k.esimerkki?' <span class="pill ex">esimerkki</span>':""}</td><td>${esc(k.yhtio||"")}<div class="small muted">${esc(k.ytunnus||"")}</div></td><td>${esc(k.huoneisto||"")}</td><td class="n">${k.osuus||100} %</td><td class="n">${k.vuokra?eur.format(k.vuokra):"–"}${Number(k.vesiennakko)?`<div class="small muted">+ vesi ${eur.format(k.vesiennakko)}</div>`:""}</td><td>${k.era?k.era+". päivä":"–"}</td><td>${k.alku?k.alku.split("-").reverse().join("/"):"–"}${k.loppu?" – "+k.loppu.split("-").reverse().join("/"):" alkaen"}${(Array.isArray(k.jaksot)?k.jaksot:[]).map(p=>`<div class="small muted">Aiempi: ${esc(p.alku.split("-").reverse().join("/"))}–${esc((p.loppu||"").split("-").reverse().join("/"))}, ${eur.format(Number(p.vuokra)||0)}${Number(p.vesiennakko)?" + vesi "+eur.format(p.vesiennakko):""}${p.vuokralainen?", "+esc(p.vuokralainen):""}</div>`).join("")}</td><td class="n">${vakuusText(k)}</td></tr>`).join("")}</tbody></table>`;
+  $("lList").innerHTML=!S.lainat.length?`<div class="empty">Ei lainoja.</div>`:
+  `<table><thead><tr><th>Nimi</th><th>Kohde</th><th>Pankki</th><th class="n">Saldo alussa</th><th class="n">Saldo nyt</th><th class="n">Korot ${S.year}</th></tr></thead><tbody>${
+   S.lainat.map(l=>`<tr class="click" data-el="${esc(l.id)}" tabindex="0"><td><strong>${esc(l.nimi)}</strong>${l.esimerkki?' <span class="pill ex">esimerkki</span>':""}</td><td>${l.kohdeId?esc(kohdeName(l.kohdeId)):"–"}</td><td>${esc(l.pankki||"")}</td><td class="n">${eur.format(Number(l.saldo)||0)}<div class="small muted">${fiDate(l.pvm)}</div></td><td class="n">${eur.format(loanBalance(l))}</td><td class="n">${eur.format(sumBy(entriesFor(S.year).filter(e=>e.tyyppi==="korko"&&e.lainaId===l.id),amt))}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderTax(){
+  const y=S.year; $("taxTitle").textContent="Veroilmoitus "+y+" · lomake 7H";
+  if(!S.kohteet.length){$("taxCards").innerHTML=`<div class="empty">Lisää kohteet ja kirjaukset, niin 7H-luvut lasketaan tähän.</div>`;$("taxInterest").innerHTML="";$("taxEstimate").innerHTML="";$("taxOther").innerHTML="";return;}
+  const det=list=>list.length?list.slice(0,6).map(e=>`${fiDate(e.pvm)} ${esc(TYPES[e.tyyppi].n.toLowerCase())} ${eur.format(amt(e))}`).join(" · ")+(list.length>6?` · +${list.length-6} muuta`:""):"Ei kirjauksia";
+  $("taxCards").innerHTML=S.kohteet.map(k=>{const t=tax7H(k,y);
+    const poistoTxt=t.poistot.length?`Perusparannusten tasapoistot ${eur.format(t["2.5_poisto"])} (${t.poistot.map(p=>`${p.vuosi}/10`).join(", ")}). `:"";
+    return `<div class="panel"><div class="row between"><h3>${esc(k.nimi)}</h3>${k.esimerkki?'<span class="pill ex">esimerkki</span>':""}</div>
+    <div class="small muted">${esc(k.yhtio||"Yhtiö puuttuu")}${k.ytunnus?", "+esc(k.ytunnus):""}${k.huoneisto?" · huoneisto "+esc(k.huoneisto):""} · omistusosuus ${k.osuus||100} % · vuokralainen ${esc(k.vuokralainen||"–")}</div>
+    ${Number(k.osuus)&&Number(k.osuus)<100?`<div class="note" style="margin:0">Summat ovat oma osuutesi (${k.osuus} %). Erittelyrivien summat ovat koko laskuja.</div>`:""}
+    <div>
+      ${f7("2.1","Oma osuus bruttovuokratuloista",t["2.1"],det(t.d["2.1"]))}
+      ${f7("2.2","Hoitovastikkeet ja vesimaksut",t["2.2"],det(t.d["2.2"]))}
+      ${f7("2.3","Yhtiön tulouttamat pääomavastikkeet",t["2.3"],det(t.d["2.3"]))}
+      ${f7("2.4","Vuosikorjauskulut",t["2.4"],det(t.d["2.4"]))}
+      ${f7("2.5","Muut kulut",t["2.5"],poistoTxt+det(t.d["2.5"]))}
+    </div>
+    <div class="row between"><strong>Vuokratulo kulujen jälkeen</strong><strong class="num ${t.tulos<0?"neg":""}">${eur.format(t.tulos)}</strong></div></div>`;}).join("");
+  const T=S.kohteet.map(k=>tax7H(k,y));
+  const sumT=r2(T.reduce((a,t)=>a+t.tulos,0)); const kor=sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"),ownAmt);
+  const byLoan=S.lainat.map(l=>({l,v:sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"&&e.lainaId===l.id),ownAmt),full:sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"&&e.lainaId===l.id),amt)})).filter(x=>x.v);
+  const noLoan=sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"&&!S.lainat.some(l=>l.id===e.lainaId)),ownAmt);
+  $("taxInterest").innerHTML=`<h2>Tulonhankkimisvelan korot</h2>
+    <p class="small muted" style="margin:0">Ilmoita OmaVerossa kohdassa Pääomatulot – vähennykset (tai lomakkeella 50B), ei 7H-lomakkeella. Pankki ilmoittaa korot usein valmiiksi, mutta tarkista, että laina on merkitty vuokra-asunnon hankintaan.</p>
+    <table><tbody>${byLoan.map(x=>`<tr><td>${esc(x.l.nimi)}<div class="small muted">${esc(kohdeName(x.l.kohdeId))}${x.v!==x.full?` · oma osuus ${Math.round(shareOf(x.l.kohdeId)*100)} % koko lainan koroista ${eur.format(x.full)}`:""}</div></td><td class="n">${eur.format(x.v)}</td></tr>`).join("")}
+    ${noLoan?`<tr><td>Korot ilman lainaa</td><td class="n">${eur.format(noLoan)}</td></tr>`:""}
+    <tr class="total"><td>Korot yhteensä</td><td class="n">${eur.format(kor)}</td></tr></tbody></table>`;
+  const base=r2(sumT-kor); const vero=capitalTax(base);
+  $("taxEstimate").innerHTML=`<h2>Veroarvio</h2><table><tbody>
+    <tr><td>Vuokratulot kulujen jälkeen (kaikki kohteet)</td><td class="n">${eur.format(sumT)}</td></tr>
+    <tr><td>− Korot</td><td class="n">${eur.format(kor)}</td></tr>
+    <tr class="total"><td>Verotettava pääomatulo vuokrauksesta</td><td class="n ${base<0?"neg":""}">${eur.format(base)}</td></tr>
+    <tr><td>Pääomatulovero (30 %, yli 30 000 €:n osalta 34 %)</td><td class="n"><strong>${eur.format(vero)}</strong></td></tr></tbody></table>
+    <p class="small muted" style="margin:0">${base<0?"Tulos on tappiollinen: alijäämästä 30 % hyvitetään ansiotulojen veroista alijäämähyvityksenä (enimmäismäärä rajattu). Ylimenevä osa vahvistetaan pääomatulolajin tappioksi.":"Arvio olettaa, ettei sinulla ole muita pääomatuloja tai -vähennyksiä. Vuokratulosta ei pidätetä veroa: harkitse ennakkoveroa tai verokortin muutosta OmaVerossa."}</p>`;
+  const rah=T.map((t,i)=>({k:S.kohteet[i],v:t.rahasto})).filter(x=>x.v);
+  const pp=S.kirjaukset.filter(e=>e.tyyppi==="perusparannus").sort((a,b)=>a.pvm<b.pvm?-1:1);
+  $("taxOther").innerHTML=`<h2>Muistettavaa</h2>
+    <h3>Rahastoidut pääomavastikkeet ${y}</h3>
+    ${rah.length?`<table><tbody>${rah.map(x=>`<tr><td>${esc(x.k.nimi)}</td><td class="n">${eur.format(x.v)}</td></tr>`).join("")}</tbody></table><p class="small muted" style="margin:0">Näitä ei vähennetä vuokratuloista. Säilytä tositteet: ne lisätään hankintamenoon, kun asunto myydään.</p>`:`<p class="small muted" style="margin:0">Ei rahastoituja vastikkeita tänä vuonna.</p>`}
+    <h3>Perusparannusten poistosuunnitelma</h3>
+    ${pp.length?`<div class="tablewrap"><table><thead><tr><th>Maksettu</th><th>Kohde</th><th>Selite</th><th class="n">Meno</th><th class="n">Poisto/v</th><th>Viimeinen poisto</th></tr></thead><tbody>${pp.map(e=>`<tr><td>${fiDate(e.pvm)}</td><td>${esc(kohdeName(e.kohdeId))}</td><td>${esc(e.selite||"")}</td><td class="n">${eur.format(amt(e))}</td><td class="n">${eur.format(r2(amt(e)/10))}</td><td>${yearOf(e)+9}</td></tr>`).join("")}</tbody></table></div><p class="small muted" style="margin:0">Jos myyt asunnon tai lopetat vuokrauksen ennen kuin poistot on tehty, vähentämätön osa lisätään hankintamenoon.</p>`:`<p class="small muted" style="margin:0">Ei perusparannuksia.</p>`}`;
+}
+function f7(code,label,v,d){return `<div class="field7h"><span class="code">${code}</span><span>${label}</span><span class="amt">${eur.format(v)}</span><span class="det">${d}</span></div>`;}
+
+function reportText(){
+  const y=S.year; let s=`VUOKRATULOT ${y} – LOMAKE 7H (osakehuoneistot)\n\n`;
+  S.kohteet.forEach(k=>{const t=tax7H(k,y);
+    s+=`${k.nimi}\n${k.yhtio||""}${k.ytunnus?" ("+k.ytunnus+")":""}${k.huoneisto?", huoneisto "+k.huoneisto:""}\nOmistusosuus ${k.osuus||100} %, vuokralainen ${k.vuokralainen||"–"}\n`+
+    `  2.1 Bruttovuokratulot ............ ${eur.format(t["2.1"])}\n  2.2 Hoitovastikkeet ja vesi ...... ${eur.format(t["2.2"])}\n  2.3 Tuloutetut pääomavastikkeet .. ${eur.format(t["2.3"])}\n  2.4 Vuosikorjaukset .............. ${eur.format(t["2.4"])}\n  2.5 Muut kulut ................... ${eur.format(t["2.5"])}${t["2.5_poisto"]?` (josta perusparannuspoistot ${eur.format(t["2.5_poisto"])})`:""}\n  Tulos kulujen jälkeen ........... ${eur.format(t.tulos)}\n`+(t.rahasto?`  Rahastoidut vastikkeet (hankintamenoon, ei vähennetä): ${eur.format(t.rahasto)}\n`:"")+"\n";});
+  const kor=sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"),ownAmt);
+  const sumT=r2(S.kohteet.reduce((a,k)=>a+tax7H(k,y).tulos,0));
+  s+=`TULONHANKKIMISVELAN KOROT (OmaVero / 50B): ${eur.format(kor)}\n`;
+  S.lainat.forEach(l=>{const v=sumBy(entriesFor(y).filter(e=>e.tyyppi==="korko"&&e.lainaId===l.id),ownAmt); if(v) s+=`  ${l.nimi}${l.pankki?" ("+l.pankki+")":""}: ${eur.format(v)}\n`;});
+  s+=`\nVerotettava pääomatulo vuokrauksesta (arvio): ${eur.format(r2(sumT-kor))}\nPääomatulovero (arvio): ${eur.format(capitalTax(r2(sumT-kor)))}\n`;
+  return s;
+}
+function csvText(){
+  const rows=[["Päivämäärä","Kohde","Laji","7H-kohta","Kuittaa vuokrat","Selite","Summa"]];
+  entriesFor(S.year).sort((a,b)=>a.pvm<b.pvm?-1:1).forEach(e=>{const t=TYPES[e.tyyppi]||{};rows.push([e.pvm,kohdeName(e.kohdeId),t.n||e.tyyppi,t.f||"",e.tyyppi==="vuokra"?allocText(e).replace(/^Kuittaa: /,""):"",e.selite||"",(t.g==="tulo"?"":"-")+amt(e).toFixed(2).replace(".",",")]);});
+  return "﻿"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\r\n");
+}
+
+// ---------- Forms ----------
+function fillTypeSelect(){
+  $("e-tyyppi").innerHTML=`<optgroup label="Tulot">${Object.entries(TYPES).filter(([,t])=>t.g==="tulo").map(([k,t])=>`<option value="${k}">${t.n}</option>`).join("")}</optgroup>
+  <optgroup label="Menot">${Object.entries(TYPES).filter(([,t])=>t.g==="meno").map(([k,t])=>`<option value="${k}">${t.n}</option>`).join("")}</optgroup>`;
+}
+function updatePreview(){
+  const box=$("e-preview"); const k=S.kohteet.find(x=>x.id===$("e-kohde").value); const sum=r2(Number($("e-summa").value)||0);
+  if($("e-tyyppi").value!=="vuokra"||!k||!(sum>0)||!Number(k.vuokra)||!k.alku){box.hidden=true;return;}
+  const tmp={id:S.editEntry||"~uusi",pvm:$("e-pvm").value||todayStr,kohdeId:k.id,tyyppi:"vuokra",summa:sum};
+  const saved=S.kirjaukset; S.kirjaukset=saved.filter(e=>e.id!==tmp.id).concat([tmp]);
+  const a=allocate(k); S.kirjaukset=saved;
+  const parts=a.perEntry[tmp.id]||[]; const nowKey=todayStr.slice(0,7);
+  box.textContent="Tämä maksu kuittaa: "+(parts.length?parts.map(p=>p.key==="yli"?`ylimaksu ${eur.format(p.amt)}`:`${MONTHS[Number(p.key.slice(5))-1]}kuu ${p.key.slice(0,4)} ${eur.format(p.amt)}${p.key>nowKey?" (ennakko)":""}`).join(", "):"–");
+  box.hidden=false;
+}
+function resetEntryForm(){
+  S.editEntry=null; $("entryTitle").textContent="Uusi kirjaus"; $("e-save").textContent="Tallenna kirjaus";
+  $("e-cancel").hidden=true; $("e-del").hidden=true;
+  $("e-pvm").value=todayStr; $("e-summa").value=""; $("e-selite").value=""; $("e-laina").value="";
+  updateEntryHint();
+}
+function editEntry(id){
+  const e=S.kirjaukset.find(x=>x.id===id); if(!e) return;
+  S.editEntry=id; $("entryTitle").textContent="Muokkaa kirjausta"; $("e-save").textContent="Tallenna muutokset";
+  $("e-cancel").hidden=false; $("e-del").hidden=false;
+  kohdeOptions($("e-kohde"),null,e.kohdeId);
+  $("e-pvm").value=e.pvm; $("e-tyyppi").value=e.tyyppi; $("e-summa").value=e.summa; $("e-selite").value=e.selite||"";
+  $("e-laina").value=e.lainaId||"";
+  updateEntryHint(); $("entryForm").scrollIntoView({behavior:"smooth",block:"start"}); $("e-summa").focus();
+}
+
+async function guard(fn,okMsg){
+  if(!S.db){toast("Tallennus ei ole käytettävissä tässä selaimessa");return false;}
+  try{await fn(); if(okMsg) toast(okMsg); return true;}
+  catch(err){console.error(err); toast(err&&(err.code==="quota_exceeded"||err.code==="storage")?"Tallennustila on täynnä. Poista vanhoja kirjauksia.":"Tallennus epäonnistui. Yritä hetken päästä uudelleen."); return false;}
+}
+
+$("entryForm").addEventListener("submit",async ev=>{
+  ev.preventDefault();
+  const tyyppi=$("e-tyyppi").value;
+  const data={pvm:$("e-pvm").value,kohdeId:$("e-kohde").value,tyyppi,summa:r2(Number($("e-summa").value)),selite:$("e-selite").value.trim()};
+  if(!data.pvm||!data.kohdeId||!(data.summa>0)){toast("Täytä päivämäärä, kohde ja summa");return;}
+  if(["korko","lyhennys"].includes(tyyppi)&&$("e-laina").value) data.lainaId=$("e-laina").value;
+  const old=S.editEntry&&S.kirjaukset.find(x=>x.id===S.editEntry);
+  if(old&&old.esimerkki) data.esimerkki=true;
+  const ok=await guard(()=> S.editEntry? S.db.collection("kirjaukset").doc(S.editEntry).set(data) : S.db.collection("kirjaukset").add(data), S.editEntry?"Muutokset tallennettu":"Kirjaus tallennettu");
+  if(ok){ const y=Number(data.pvm.slice(0,4)); if(y!==S.year){S.year=y;} resetEntryForm(); render(); }
+});
+$("e-cancel").onclick=()=>{resetEntryForm();render();};
+$("e-del").onclick=async()=>{ if($("e-del").dataset.confirm!=="1"){$("e-del").dataset.confirm="1";$("e-del").textContent="Vahvista poisto";return;}
+  $("e-del").dataset.confirm="";$("e-del").textContent="Poista kirjaus";
+  const id=S.editEntry; if(await guard(()=>S.db.collection("kirjaukset").doc(id).delete(),"Kirjaus poistettu")){resetEntryForm();render();}};
+$("e-tyyppi").addEventListener("change",updateEntryHint);
+["e-pvm","e-summa","e-kohde"].forEach(id=>$(id).addEventListener("input",updatePreview));
+$("e-kohde").addEventListener("change",updatePreview);
+$("flt-kohde").addEventListener("change",render); $("flow-kohde").addEventListener("change",render); $("flow-months-kohde").addEventListener("change",render); $("flt-ryhma").addEventListener("change",render);
+document.addEventListener("click",ev=>{
+  const fl=ev.target.closest("[data-flow]"); if(fl){S.flowOpen=S.flowOpen||new Set();const i=Number(fl.dataset.flow);S.flowOpen.has(i)?S.flowOpen.delete(i):S.flowOpen.add(i);render();return;}
+  const tr=ev.target.closest("[data-edit]"); if(tr){location.hash="kirjaukset";setTimeout(()=>editEntry(tr.dataset.edit),0);return;}
+  const pk=ev.target.closest("[data-ek]"); if(pk){editK(pk.dataset.ek);return;}
+  const pl=ev.target.closest("[data-el]"); if(pl){editL(pl.dataset.el);return;}
+  const pay=ev.target.closest("[data-pay]"); if(pay){const [kid,key,miss]=pay.dataset.pay.split("|");
+    location.hash="kirjaukset"; setTimeout(()=>{resetEntryForm();kohdeOptions($("e-kohde"),null,kid);$("e-tyyppi").value="vuokra";$("e-summa").value=miss;$("e-selite").value="Vuokranmaksu";updateEntryHint();$("e-summa").focus();},0);}
+});
+document.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&ev.target.matches("tr.click")) ev.target.click();});
+
+// Kohde
+function resetK(){S.editK=null;$("kForm").reset();$("k-osuus").value=100;$("k-era").value=1;$("kTitle").textContent="Lisää kohde";$("k-cancel").hidden=true;$("k-del").hidden=true;}
+function editK(id){const k=S.kohteet.find(x=>x.id===id);if(!k)return;S.editK=id;$("kTitle").textContent="Muokkaa kohdetta";$("k-cancel").hidden=false;$("k-del").hidden=false;
+  $("k-nimi").value=k.nimi||"";$("k-yhtio").value=k.yhtio||"";$("k-ytunnus").value=k.ytunnus||"";$("k-huoneisto").value=k.huoneisto||"";$("k-osuus").value=k.osuus||100;
+  $("k-hinta").value=k.hankintahinta||"";$("k-vuokra").value=k.vuokra||"";$("k-vesi").value=k.vesiennakko||"";$("k-era").value=k.era||1;$("k-vuokralainen").value=k.vuokralainen||"";$("k-alku").value=k.alku||"";$("k-loppu").value=k.loppu||"";$("k-vakuus").value=k.vakuus||"";$("k-vakuuslaji").value=k.vakuuslaji||(Number(k.vakuus)?"raha":"");$("k-vakuuspvm").value=k.vakuuspvm||"";
+  $("kForm").scrollIntoView({behavior:"smooth",block:"start"});$("k-nimi").focus();}
+$("kForm").addEventListener("submit",async ev=>{ev.preventDefault();
+  const d={nimi:$("k-nimi").value.trim(),yhtio:$("k-yhtio").value.trim(),ytunnus:$("k-ytunnus").value.trim(),huoneisto:$("k-huoneisto").value.trim(),
+    osuus:Number($("k-osuus").value)||100,hankintahinta:Number($("k-hinta").value)||0,vuokra:r2(Number($("k-vuokra").value)||0),vesiennakko:r2(Number($("k-vesi").value)||0),era:Math.min(31,Math.max(1,Number($("k-era").value)||1)),
+    vuokralainen:$("k-vuokralainen").value.trim(),alku:$("k-alku").value,loppu:$("k-loppu").value,vakuus:r2(Number($("k-vakuus").value)||0),vakuuslaji:$("k-vakuuslaji").value,vakuuspvm:$("k-vakuuspvm").value};
+  if(!d.nimi){toast("Anna kohteelle nimi");return;}
+  const old=S.editK&&S.kohteet.find(x=>x.id===S.editK); if(old&&old.esimerkki) d.esimerkki=true;
+  if(old&&Array.isArray(old.jaksot)) d.jaksot=old.jaksot;
+  if(await guard(()=>S.editK?S.db.collection("kohteet").doc(S.editK).set(d):S.db.collection("kohteet").add(d),"Kohde tallennettu")){resetK();render();}});
+$("k-cancel").onclick=()=>{resetK();};
+$("k-del").onclick=()=>askDelete("kohde");
+// Laina
+function resetL(){S.editL=null;$("lForm").reset();$("lTitle").textContent="Lisää laina";$("l-cancel").hidden=true;$("l-del").hidden=true;}
+function editL(id){const l=S.lainat.find(x=>x.id===id);if(!l)return;S.editL=id;$("lTitle").textContent="Muokkaa lainaa";$("l-cancel").hidden=false;$("l-del").hidden=false;
+  $("l-nimi").value=l.nimi||"";$("l-kohde").value=l.kohdeId||"";$("l-pankki").value=l.pankki||"";$("l-saldo").value=l.saldo||"";$("l-pvm").value=l.pvm||"";
+  $("lForm").scrollIntoView({behavior:"smooth",block:"start"});$("l-nimi").focus();}
+$("lForm").addEventListener("submit",async ev=>{ev.preventDefault();
+  const d={nimi:$("l-nimi").value.trim(),kohdeId:$("l-kohde").value,pankki:$("l-pankki").value.trim(),saldo:r2(Number($("l-saldo").value)||0),pvm:$("l-pvm").value};
+  if(!d.nimi){toast("Anna lainalle nimi");return;}
+  const old=S.editL&&S.lainat.find(x=>x.id===S.editL); if(old&&old.esimerkki) d.esimerkki=true;
+  if(await guard(()=>S.editL?S.db.collection("lainat").doc(S.editL).set(d):S.db.collection("lainat").add(d),"Laina tallennettu")){resetL();render();}});
+$("l-cancel").onclick=()=>{resetL();};
+$("l-del").onclick=()=>askDelete("laina");
+
+function askDelete(kind){
+  const box=$("delConfirm"); const isK=kind==="kohde";
+  const id=isK?S.editK:S.editL; const n=isK?S.kirjaukset.filter(e=>e.kohdeId===id).length:0;
+  box.innerHTML=`<span>Poistetaanko ${isK?"kohde":"laina"} ”${esc((isK?S.kohteet:S.lainat).find(x=>x.id===id)?.nimi)}”?${isK&&n?` Kohteen ${n} kirjausta jäävät talteen, mutta ne näkyvät poistetun kohteen alla.`:""}</span>
+    <span class="row"><button class="danger" id="delYes">Poista</button><button id="delNo">Peruuta</button></span>`;
+  box.hidden=false; box.scrollIntoView({behavior:"smooth",block:"center"});
+  $("delNo").onclick=()=>box.hidden=true;
+  $("delYes").onclick=async()=>{box.hidden=true; if(await guard(()=>S.db.collection(isK?"kohteet":"lainat").doc(id).delete(),isK?"Kohde poistettu":"Laina poistettu")){isK?resetK():resetL();render();}};
+}
+
+// Examples
+$("delEx").onclick=()=>{$("exConfirm").hidden=false;$("exBanner").hidden=true;};
+$("delExNo").onclick=()=>{$("exConfirm").hidden=true;render();};
+$("delExYes").onclick=async()=>{
+  $("delExYes").disabled=true;
+  const jobs=[...S.kirjaukset.filter(e=>e.esimerkki).map(e=>["kirjaukset",e.id]),...S.lainat.filter(e=>e.esimerkki).map(e=>["lainat",e.id]),...S.kohteet.filter(e=>e.esimerkki).map(e=>["kohteet",e.id])];
+  const ok=await guard(async()=>{for(const [c,id] of jobs){await S.db.collection(c).doc(id).delete();}},"Esimerkit poistettu");
+  $("delExYes").disabled=false; $("exConfirm").hidden=true; render();
+};
+
+// Report actions
+$("copyRep").onclick=async()=>{const t=reportText();
+  try{await navigator.clipboard.writeText(t);toast("Yhteenveto kopioitu");}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Yhteenveto kopioitu");}catch(_){toast("Kopiointi ei onnistunut");}ta.remove();}};
+function saveFile(filename,data,type){
+  try{
+    const blob=new Blob([data],{type:type||"text/plain;charset=utf-8"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  }catch(e){ toast("Tiedoston tallennus ei onnistunut"); }
+}
+$("saveRep").onclick=()=>saveFile(`vuokratulot-7H-${S.year}.txt`,reportText());
+$("csvBtn").onclick=()=>saveFile(`vuokrakirjaukset-${S.year}.csv`,csvText(),"text/csv;charset=utf-8");
+
+// Year + routing
+$("year").addEventListener("change",()=>{S.year=Number($("year").value);render();});
+function route(){const v=(location.hash||"").slice(1);S.view=["yleiskuva","kirjaukset","kohteet","vero"].includes(v)?v:"yleiskuva";render();}
+window.addEventListener("hashchange",route);
+
+// ---------- Boot ----------
+fillTypeSelect(); resetEntryForm(); route();
+// ---------- Paikallinen tallennus (selaimen localStorage) ----------
+function makeLocalDb(){
+  const KEY="vuokrakirja-v1", COLS=["kohteet","lainat","kirjaukset"];
+  const empty=()=>({kohteet:{},lainat:{},kirjaukset:{}});
+  const clean=o=>{const d=empty(); if(o&&typeof o==="object") COLS.forEach(c=>{if(o[c]&&typeof o[c]==="object"&&!Array.isArray(o[c])) d[c]=o[c];}); return d;};
+  let ok=true, data;
+  try{ data=clean(JSON.parse(localStorage.getItem(KEY)||"null")); localStorage.setItem(KEY+"-test","1"); localStorage.removeItem(KEY+"-test"); }
+  catch(e){ ok=false; data=empty(); }
+  const subs={};
+  const snap=c=>({docs:Object.entries(data[c]).map(([id,v])=>({id,data:()=>JSON.parse(JSON.stringify(v))})),metadata:{fromCache:false}});
+  const emit=c=>(subs[c]||[]).forEach(fn=>fn(snap(c)));
+  const persist=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(data)); }catch(e){ const err=new Error("Tallennus epäonnistui"); err.code="storage"; throw err; } };
+  const write=(c,id,val)=>{ const had=Object.prototype.hasOwnProperty.call(data[c],id), prev=data[c][id];
+    if(val===undefined) delete data[c][id]; else data[c][id]=JSON.parse(JSON.stringify(val));
+    try{ persist(); }catch(e){ if(had) data[c][id]=prev; else delete data[c][id]; throw e; }
+    emit(c); };
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  // päivitys, jos sivu on auki toisessa välilehdessä
+  window.addEventListener("storage",ev=>{ if(ev.key!==KEY) return; try{ data=clean(JSON.parse(ev.newValue||"null")); COLS.forEach(emit); }catch(e){} });
+  return {
+    ok,
+    collection(c){ return {
+      onSnapshot(fn){ (subs[c]=subs[c]||[]).push(fn); setTimeout(()=>fn(snap(c)),0); return ()=>{}; },
+      async add(d){ const id=uid(); write(c,id,d); return {id}; },
+      doc(id){ return { async set(d){ write(c,id,d); }, async delete(){ write(c,id,undefined); } }; }
+    }; },
+    exportAll(){ return {sovellus:"vuokrakirja",versio:1,viety:new Date().toISOString(),...JSON.parse(JSON.stringify(data))}; },
+    importAll(o){ const prev=data; data=clean(o); try{ persist(); }catch(e){ data=prev; throw e; } COLS.forEach(emit); }
+  };
+}
+
+(function boot(){
+  const db=makeLocalDb(); S.db=db;
+  if(!db.ok){ S.writable=false; $("status").hidden=false; $("status").textContent="Tämä selain ei salli tietojen tallentamista (esimerkiksi yksityinen selausikkuna tai estetyt sivustotiedot). Avaa sivu tavallisessa selainikkunassa."; }
+  const sub=(name,key,sortFn)=>db.collection(name).onSnapshot(snap=>{
+    S[name]=snap.docs.map(d=>Object.assign({id:d.id},d.data())); if(sortFn) S[name].sort(sortFn);
+    S.loaded[key]=true; render();
+  });
+  sub("kohteet","k",(a,b)=>String(a.nimi).localeCompare(String(b.nimi),"fi"));
+  sub("lainat","l",(a,b)=>String(a.nimi).localeCompare(String(b.nimi),"fi"));
+  sub("kirjaukset","e");
+
+  // Varmuuskopio
+  $("expBtn").onclick=()=>{ const d=new Date().toISOString().slice(0,10);
+    saveFile(`vuokrakirja-varmuuskopio-${d}.json`,JSON.stringify(db.exportAll(),null,2),"application/json"); };
+  let pending=null;
+  $("impBtn").onclick=()=>$("impFile").click();
+  $("impFile").onchange=async ev=>{
+    const f=ev.target.files&&ev.target.files[0]; ev.target.value=""; if(!f) return;
+    try{
+      const o=JSON.parse(await f.text());
+      if(!o||typeof o!=="object"||!["kohteet","lainat","kirjaukset"].some(c=>o[c]&&typeof o[c]==="object")) throw new Error("rakenne");
+      const n=c=>Object.keys(o[c]||{}).length;
+      pending=o;
+      $("impText").textContent=`Tiedostossa on ${n("kohteet")} kohdetta, ${n("lainat")} lainaa ja ${n("kirjaukset")} kirjausta. Tuonti korvaa kaikki tähän selaimeen tallennetut tiedot.`;
+      $("impConfirm").hidden=false;
+    }catch(e){ toast("Tiedosto ei ole Vuokrakirjan varmuuskopio"); }
+  };
+  $("impNo").onclick=()=>{ pending=null; $("impConfirm").hidden=true; };
+  $("impYes").onclick=()=>{ if(!pending) return;
+    try{ db.importAll(pending); toast("Varmuuskopio tuotu"); }catch(e){ toast("Tuonti epäonnistui: tallennustila ei riitä"); }
+    pending=null; $("impConfirm").hidden=true; };
+})();
+})();
+</script>
+
+</body>
+</html>
